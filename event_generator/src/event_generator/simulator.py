@@ -32,7 +32,6 @@ CENTS = Decimal("0.01")
 
 
 class EcommerceSimulator:
-
     def __init__(
         self,
         seed: int | None = None,
