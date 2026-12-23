@@ -1,9 +1,9 @@
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID, uuid4
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 
 def utc_now() -> datetime:
@@ -52,3 +52,15 @@ class OrderRefunded(BaseEvent):
     refund_id: UUID = Field(default_factory=uuid4)
     amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     reason: Literal["damaged", "not_as_described", "customer_return"]
+
+
+class PaymentCompleted(BaseEvent):
+    event_type: Literal["payment_completed"] = "payment_completed"
+    payment_id: UUID = Field(default_factory=uuid4)
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    payment_method: Literal["card", "mbway", "paypal"]
+
+
+Event = OrderCreated | PaymentCompleted | OrderCancelled | OrderRefunded
+EVENT_MODELS = (OrderCreated, PaymentCompleted, OrderCancelled, OrderRefunded)
+EVENT_ADAPTER: TypeAdapter[Event] = TypeAdapter(Annotated[Event, Field(discriminator="event_type")])
