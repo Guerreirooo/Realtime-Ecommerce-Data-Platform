@@ -6,17 +6,20 @@ build-backend = "setuptools.build_meta"
 name = "ecommerce-data-platform"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["pydantic>=2.7,<3"]
+dependencies = [
+    "pydantic>=2.7,<3",
+    "confluent-kafka>=2.5,<3",
+]
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10", "ruff"]
 
 [tool.setuptools.packages.find]
-where = ["event_generator/src"]
+where = ["event_generator/src", "ingestion/src"]
 
 [tool.pytest.ini_options]
-testpaths = ["event_generator/tests"]
+testpaths = ["event_generator/tests", "ingestion/tests"]
 
 [tool.ruff]
 line-length = 100
-src = ["event_generator/src"]
+src = ["event_generator/src", "ingestion/src"]
