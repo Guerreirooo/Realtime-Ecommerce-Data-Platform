@@ -11,6 +11,24 @@ from ingestion.producer import EventPublisher, build_producer
 logger = logging.getLogger(__name__)
 
 
+INVALID_PAYLOADS = (
+    "this is not json",
+    '{"event_type": "order_created", "order_id": "not-a-uuid"}',
+    '{"event_type": "unknown_event"}',
+)
+
+
+def non_negative_int(value: str) -> int:
+    number = int(value)
+    if number < 0:
+        raise argparse.ArgumentTypeError("must be 0 or greater")
+    return number
+
+
+def invalid_payloads(count: int) -> list[str]:
+    return [INVALID_PAYLOADS[i % len(INVALID_PAYLOADS)] for i in range(count)]
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ingestion")
     parser.add_argument(
@@ -18,6 +36,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--orders", type=positive_int, default=10)
     parser.add_argument("--seed", type=int, default=None)
+    parser.add_argument(
+        "--invalid",
+        type=non_negative_int,
+        default=0,
+        help="also publish this many invalid messages (to test the dead-letter queue)",
+    )
     return parser
 
 
@@ -30,6 +54,8 @@ def main(argv: list[str] | None = None) -> int:
     publisher = EventPublisher(build_producer(settings), settings.events_topic)
     for event in events:
         publisher.publish(event)
+    for payload in invalid_payloads(args.invalid):
+        publisher.publish_raw("invalid", payload)
     not_delivered = publisher.flush()
 
     logger.info(
@@ -38,6 +64,7 @@ def main(argv: list[str] | None = None) -> int:
             "fields": {
                 "topic": settings.events_topic,
                 "events": len(events),
+                "invalid": args.invalid,
                 "delivered": publisher.delivered,
                 "failed": publisher.failed,
                 "not_delivered": not_delivered,
