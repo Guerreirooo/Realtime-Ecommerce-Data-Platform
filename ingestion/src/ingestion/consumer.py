@@ -24,7 +24,6 @@ class ConsumerStats:
 
 
 class SupportsConsume(Protocol):
-
     def poll(self, timeout: float) -> Message | None: ...
 
     def commit(self, message: Message, asynchronous: bool) -> object: ...
@@ -58,7 +57,6 @@ def subscribe_with_logging(consumer: Consumer, topic: str) -> None:
 
 
 class EventConsumer:
-
     def __init__(
         self,
         consumer: SupportsConsume,
