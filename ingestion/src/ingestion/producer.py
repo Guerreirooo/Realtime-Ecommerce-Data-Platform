@@ -13,7 +13,6 @@ DeliveryCallback = Callable[[KafkaError | None, Message], None]
 
 
 class SupportsProduce(Protocol):
-
     def produce(self, topic: str, value: str, key: str, on_delivery: DeliveryCallback) -> None: ...
 
     def poll(self, timeout: float) -> int: ...
@@ -34,7 +33,6 @@ def build_producer(settings: KafkaSettings) -> Producer:
 
 
 class EventPublisher:
-
     def __init__(self, producer: SupportsProduce, topic: str) -> None:
         self._producer = producer
         self._topic = topic
