@@ -53,5 +53,39 @@ services:
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic ecommerce.events --partitions 3 --replication-factor 1
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic ecommerce.events.dlq --partitions 1 --replication-factor 1
 
+  spark:
+    image: apache/spark:4.3.0-python3
+    profiles: ["spark"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint:
+      - /opt/spark/bin/spark-submit
+      - --master
+      - local[2]
+      - --driver-memory
+      - 1g
+      - --conf
+      - spark.jars.ivy=/ivy
+      - --conf
+      - spark.sql.shuffle.partitions=3
+      - --packages
+      - org.apache.spark:spark-sql-kafka-0-10_2.13:4.3.0
+    environment:
+      PYTHONPATH: /opt/app/src
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      KAFKA_EVENTS_TOPIC: ecommerce.events
+      SCHEMAS_DIR: /schemas
+    volumes:
+      - ./processing:/opt/app:ro
+      - ./schemas:/schemas:ro
+      - ./data:/data
+      - ./.cache/ivy:/ivy
+    working_dir: /opt/app
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+
 volumes:
   kafka-data:
