@@ -8,7 +8,7 @@ def read_kafka_stream(
     starting_offsets: str = "earliest",
 ) -> DataFrame:
     "DataFrame Columns: key, value (both binary), topic, partition, offset, timestamp, timestampType."
-    
+
     return (
         spark.readStream.format("kafka")
         .option("kafka.bootstrap.servers", bootstrap_servers)

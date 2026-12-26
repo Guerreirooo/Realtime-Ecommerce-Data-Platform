@@ -22,4 +22,4 @@ testpaths = ["event_generator/tests", "ingestion/tests"]
 
 [tool.ruff]
 line-length = 100
-src = ["event_generator/src", "ingestion/src"]
+src = ["event_generator/src", "ingestion/src", "processing/src", "processing/tests"]
