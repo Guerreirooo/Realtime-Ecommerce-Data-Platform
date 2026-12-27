@@ -35,7 +35,7 @@ def main() -> None:
     query = (
         parsed.writeStream.format("console")
         .outputMode("append")
-        .option("truncate", "40")
+        .option("truncate", "false")
         .option("numRows", 25)
         .trigger(processingTime="5 seconds")
         .start()

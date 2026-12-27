@@ -24,7 +24,7 @@ def main() -> None:
     )
     view = raw.select(
         F.col("key").cast("string").alias("key"),
-        F.col("value").cast("string").alias("value"),
+        F.substring(F.col("value").cast("string"), 1, 70).alias("value"),
         "partition",
         "offset",
         "timestamp",
@@ -32,7 +32,7 @@ def main() -> None:
     query = (
         view.writeStream.format("console")
         .outputMode("append")
-        .option("truncate", "60")
+        .option("truncate", "false")
         .option("numRows", 20)
         .trigger(processingTime="5 seconds")
         .start()
