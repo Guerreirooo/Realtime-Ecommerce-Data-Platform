@@ -4,6 +4,7 @@ from collections import Counter
 
 from event_generator.cli import positive_int
 from event_generator.logging_config import configure_logging
+from event_generator.models import Event
 from event_generator.simulator import EcommerceSimulator
 from ingestion.config import KafkaSettings
 from ingestion.producer import EventPublisher, build_producer
@@ -25,6 +26,10 @@ def non_negative_int(value: str) -> int:
     return number
 
 
+def duplicated(events: list[Event], count: int) -> list[Event]:
+    return events[:count]
+
+
 def invalid_payloads(count: int) -> list[str]:
     return [INVALID_PAYLOADS[i % len(INVALID_PAYLOADS)] for i in range(count)]
 
@@ -42,6 +47,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=0,
         help="also publish this many invalid messages (to test the dead-letter queue)",
     )
+    parser.add_argument(
+        "--duplicates",
+        type=non_negative_int,
+        default=0,
+        help="also publish the first N events a second time (to test deduplication)",
+    )
     return parser
 
 
@@ -54,6 +65,8 @@ def main(argv: list[str] | None = None) -> int:
     publisher = EventPublisher(build_producer(settings), settings.events_topic)
     for event in events:
         publisher.publish(event)
+    for event in duplicated(events, args.duplicates):
+        publisher.publish(event)
     for payload in invalid_payloads(args.invalid):
         publisher.publish_raw("invalid", payload)
     not_delivered = publisher.flush()
@@ -65,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
                 "topic": settings.events_topic,
                 "events": len(events),
                 "invalid": args.invalid,
+                "duplicates": args.duplicates,
                 "delivered": publisher.delivered,
                 "failed": publisher.failed,
                 "not_delivered": not_delivered,
