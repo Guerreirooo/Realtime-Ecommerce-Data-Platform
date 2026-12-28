@@ -11,6 +11,8 @@ from pyspark.sql.types import (
     TimestampType,
 )
 
+from processing.sinks import start_parquet_query
+
 KAFKA_RAW_DDL = (
     "key BINARY, value BINARY, topic STRING, partition INT, offset LONG, timestamp TIMESTAMP"
 )
@@ -52,15 +54,6 @@ def start_bronze_query(
     available_now: bool = False,
     interval: str = "10 seconds",
 ) -> StreamingQuery:
-    writer = (
-        bronze.writeStream.format("parquet")
-        .outputMode("append")
-        .option("path", path)
-        .option("checkpointLocation", checkpoint)
-        .partitionBy("ingestion_date")
+    return start_parquet_query(
+        bronze, path, checkpoint, "ingestion_date", available_now=available_now, interval=interval
     )
-    if available_now:
-        writer = writer.trigger(availableNow=True)
-    else:
-        writer = writer.trigger(processingTime=interval)
-    return writer.start()
