@@ -15,6 +15,9 @@ def main() -> None:
         "--available-now", action="store_true", help="process what is there, then stop"
     )
     parser.add_argument("--run-seconds", type=float, default=60.0)
+    parser.add_argument(
+        "--watermark", default="30 minutes", help="how long Spark remembers event ids"
+    )
     args = parser.parse_args()
 
     spark = SparkSession.builder.appName("bronze-to-silver").getOrCreate()
@@ -26,7 +29,7 @@ def main() -> None:
         .parquet(args.bronze_path)
     )
     query = start_silver_query(
-        bronze_to_silver(bronze),
+        bronze_to_silver(bronze, dedup_delay=args.watermark),
         args.silver_path,
         args.checkpoint,
         available_now=args.available_now,

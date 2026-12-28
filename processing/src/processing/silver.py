@@ -66,8 +66,13 @@ def to_silver_events(validated: DataFrame) -> DataFrame:
     )
 
 
-def bronze_to_silver(bronze: DataFrame) -> DataFrame:
-    return to_silver_events(validate_events(parse_raw_value(bronze)))
+def deduplicate(events: DataFrame, delay: str = "30 minutes") -> DataFrame:
+    return events.withWatermark("occurred_at", delay).dropDuplicatesWithinWatermark(["event_id"])
+
+
+def bronze_to_silver(bronze: DataFrame, dedup_delay: str | None = None) -> DataFrame:
+    events = to_silver_events(validate_events(parse_raw_value(bronze)))
+    return events if dedup_delay is None else deduplicate(events, dedup_delay)
 
 
 def start_silver_query(
