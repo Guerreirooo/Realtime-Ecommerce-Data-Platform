@@ -1,10 +1,11 @@
 import argparse
 import logging
 from collections import Counter
+from datetime import datetime, timedelta
 
 from event_generator.cli import positive_int
 from event_generator.logging_config import configure_logging
-from event_generator.models import Event
+from event_generator.models import Event, utc_now
 from event_generator.simulator import EcommerceSimulator
 from ingestion.config import KafkaSettings
 from ingestion.producer import EventPublisher, build_producer
@@ -24,6 +25,10 @@ def non_negative_int(value: str) -> int:
     if number < 0:
         raise argparse.ArgumentTypeError("must be 0 or greater")
     return number
+
+
+def start_time(shift_minutes: float, now: datetime | None = None) -> datetime:
+    return (now or utc_now()) + timedelta(minutes=shift_minutes)
 
 
 def duplicated(events: list[Event], count: int) -> list[Event]:
@@ -53,6 +58,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=0,
         help="also publish the first N events a second time (to test deduplication)",
     )
+    parser.add_argument(
+        "--shift-minutes",
+        type=float,
+        default=0.0,
+        help="move all event times forward (or back, if negative) by this many minutes",
+    )
     return parser
 
 
@@ -61,7 +72,9 @@ def main(argv: list[str] | None = None) -> int:
     configure_logging(args.log_level)
     settings = KafkaSettings.from_env()
 
-    events = EcommerceSimulator(seed=args.seed).generate_events(args.orders)
+    events = EcommerceSimulator(seed=args.seed).generate_events(
+        args.orders, start=start_time(args.shift_minutes)
+    )
     publisher = EventPublisher(build_producer(settings), settings.events_topic)
     for event in events:
         publisher.publish(event)

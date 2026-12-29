@@ -1,9 +1,11 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from pydantic import ValidationError
 
 from event_generator.models import EVENT_ADAPTER
 from event_generator.simulator import EcommerceSimulator
-from ingestion.cli import duplicated, invalid_payloads
+from ingestion.cli import build_parser, duplicated, invalid_payloads, start_time
 
 
 def test_requested_number_of_payloads_is_returned() -> None:
@@ -28,3 +30,15 @@ def test_duplicates_are_identical_copies_of_the_first_events() -> None:
 
 def test_no_duplicates_by_default_request() -> None:
     assert duplicated(EcommerceSimulator(seed=1).generate_events(2), 0) == []
+
+
+def test_start_time_moves_forward_and_back() -> None:
+    now = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
+
+    assert start_time(0, now) == now
+    assert start_time(30, now) == now + timedelta(minutes=30)
+    assert start_time(-20, now) == now - timedelta(minutes=20)
+
+
+def test_negative_shift_is_accepted_by_the_parser() -> None:
+    assert build_parser().parse_args(["--shift-minutes", "-20"]).shift_minutes == -20
