@@ -7,7 +7,7 @@ from pathlib import Path
 from pyspark.sql import DataFrame, SparkSession
 
 from processing.bronze import BRONZE_SCHEMA
-from processing.silver import SILVER_COLUMNS, bronze_to_silver, start_silver_query
+from processing.silver import SILVER_COLUMNS, SILVER_SCHEMA, bronze_to_silver, start_silver_query
 from samples import ALL_EVENTS, ORDER_CREATED, PAYMENT_COMPLETED
 
 
@@ -60,6 +60,11 @@ class SilverTest(unittest.TestCase):
         self.assertEqual(columns, SILVER_COLUMNS)
         for helper in ("raw_value", "is_parsed", "validation_errors", "is_valid"):
             self.assertNotIn(helper, columns)
+
+    def test_silver_schema_matches_what_the_pipeline_produces(self) -> None:
+        produced = bronze_to_silver(self.bronze(ORDER_CREATED)).dtypes
+
+        self.assertEqual(produced, self.spark.createDataFrame([], SILVER_SCHEMA).dtypes)
 
     def test_text_fields_are_trimmed(self) -> None:
         items = [{"product_id": "  SKU-1 ", "quantity": 1, "unit_price": "10.00"}]
