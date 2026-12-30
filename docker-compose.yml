@@ -88,6 +88,28 @@ services:
       resources:
         limits:
           memory: 2g
+  postgres:
+    image: postgres:18-alpine
+    container_name: postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ecommerce}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the .env file (see .env.example)}
+      POSTGRES_DB: ${POSTGRES_DB:-ecommerce}
+    ports:
+      - "127.0.0.1:5433:5433"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
 
 volumes:
   kafka-data:
+  postgres-data:

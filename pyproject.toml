@@ -13,13 +13,21 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10", "ruff"]
+warehouse = ["psycopg[binary]>=3.2,<4", "pyarrow>=17"]
+dbt = ["dbt-core>=1.12,<1.13", "dbt-postgres>=1.11,<1.12"]
 
 [tool.setuptools.packages.find]
-where = ["event_generator/src", "ingestion/src"]
+where = ["event_generator/src", "ingestion/src", "warehouse/src"]
 
 [tool.pytest.ini_options]
-testpaths = ["event_generator/tests", "ingestion/tests"]
+testpaths = ["event_generator/tests", "ingestion/tests", "warehouse/tests"]
 
 [tool.ruff]
 line-length = 100
-src = ["event_generator/src", "ingestion/src", "processing/src", "processing/tests"]
+src = [
+    "event_generator/src",
+    "ingestion/src",
+    "warehouse/src",
+    "processing/src",
+    "processing/tests",
+]
