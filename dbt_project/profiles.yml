@@ -1,0 +1,13 @@
+# Connection to the local PostgreSQL. The password comes from the POSTGRES_PASSWORD environment variable (see scripts/load_env.ps1).
+ecommerce:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('POSTGRES_HOST', 'localhost') }}"
+      port: "{{ env_var('POSTGRES_PORT', '5432') | as_number }}"
+      user: "{{ env_var('POSTGRES_USER', 'ecommerce') }}"
+      password: "{{ env_var('POSTGRES_PASSWORD') }}"
+      dbname: "{{ env_var('POSTGRES_DB', 'ecommerce') }}"
+      schema: analytics
+      threads: 2
