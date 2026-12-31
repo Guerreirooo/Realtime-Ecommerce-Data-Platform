@@ -1,0 +1,137 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: >
+      One row per order. The table to count orders and add up revenue,
+      by status, customer or payment method.
+    columns:
+      - name: order_id
+        description: Id of the order.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_order_created')
+                field: order_id
+      - name: customer_id
+        description: Customer who placed the order.
+      - name: order_status
+        description: '{{ doc("order_status") }}'
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [created, paid, partially_refunded, refunded, cancelled]
+      - name: order_amount
+        description: Total announced when the order was created.
+      - name: payment_amount
+        description: Amount paid (null if the order was not paid).
+      - name: refunded_amount
+        description: Total given back to the customer (0 when there are no refunds).
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 100000
+      - name: net_revenue
+        description: Amount paid minus amount refunded. 0 for orders that were not paid.
+        data_tests:
+          - not_null
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 100000
+      - name: line_count
+        description: Number of product lines in the order.
+      - name: unit_count
+        description: Number of product units in the order.
+      - name: is_paid
+        description: True when a payment was received.
+        data_tests: [not_null]
+      - name: is_cancelled
+        description: True when the order was cancelled.
+        data_tests: [not_null]
+      - name: is_refunded
+        description: True when there is at least one refund.
+        data_tests: [not_null]
+
+  - name: mart_sales_daily
+    description: >
+      One row per day with the sales indicators. Each order counts on the day it was
+      created, so the rates answer "of the orders of this day, how many were cancelled or refunded".
+    columns:
+      - name: order_date
+        description: Day on which the orders were created (UTC).
+        data_tests: [unique, not_null]
+      - name: orders_created
+        description: Orders created that day.
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 1
+                max_value: 10000000
+      - name: orders_paid
+        description: Of those orders, how many were paid.
+      - name: orders_cancelled
+        description: Of those orders, how many were cancelled.
+      - name: orders_refunded
+        description: Of those orders, how many had at least one refund.
+      - name: gross_revenue
+        description: Sum of the amounts paid.
+      - name: refunded_amount
+        description: Sum of the amounts given back.
+      - name: net_revenue
+        description: Gross revenue minus refunds.
+      - name: avg_order_value
+        description: Average of the order totals.
+      - name: cancellation_rate
+        description: Cancelled orders divided by created orders (0 to 1).
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: refund_rate
+        description: Refunded orders divided by paid orders (0 to 1).
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 1
+
+  - name: mart_product_sales
+    description: >
+      One row per product, counting only orders that were paid and not cancelled.
+      Refunds are not subtracted, because a refund belongs to the order and not to a product.
+    columns:
+      - name: product_id
+        description: Id of the product.
+        data_tests: [unique, not_null]
+      - name: orders
+        description: Number of orders that include the product.
+      - name: units_sold
+        description: Units sold.
+      - name: gross_revenue
+        description: Value of the lines sold (quantity times unit price).
+      - name: units_rank
+        description: Position by units sold (1 is the best seller).
+        data_tests: [not_null]
+
+unit_tests:
+  - name: net_revenue_and_flags_of_an_order
+    model: fct_orders
+    given:
+      - input: ref('int_order_lifecycle')
+        rows:
+          - {order_id: '00000000-0000-0000-0000-000000000001', order_status: created, payment_amount: null, paid_at: null, cancelled_at: null, refund_count: 0, refunded_amount: 0}
+          - {order_id: '00000000-0000-0000-0000-000000000002', order_status: partially_refunded, payment_amount: 100, paid_at: '2026-01-01 10:00:00+00', cancelled_at: null, refund_count: 1, refunded_amount: 40}
+      - input: ref('stg_order_items')
+        rows:
+          - {order_id: '00000000-0000-0000-0000-000000000002', quantity: 2}
+          - {order_id: '00000000-0000-0000-0000-000000000002', quantity: 3}
+    expect:
+      rows:
+        - {order_id: '00000000-0000-0000-0000-000000000001', is_paid: false, is_refunded: false, net_revenue: 0, line_count: 0, unit_count: 0}
+        - {order_id: '00000000-0000-0000-0000-000000000002', is_paid: true, is_refunded: true, net_revenue: '60.00', line_count: 2, unit_count: 5}

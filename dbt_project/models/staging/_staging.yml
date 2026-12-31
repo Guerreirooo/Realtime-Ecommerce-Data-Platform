@@ -2,22 +2,91 @@ version: 2
 
 models:
   - name: stg_order_created
+    description: One row per order, as the shop registered it (event order_created).
     columns:
       - name: order_id
+        description: Id of the order.
         data_tests: [unique, not_null]
+      - name: customer_id
+        data_tests: [not_null]
+      - name: order_amount
+        description: Total of the order, as announced when it was created.
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0.01
+                max_value: 100000
+
   - name: stg_payments
+    description: One row per completed payment (event payment_completed).
     columns:
       - name: payment_id
         data_tests: [unique, not_null]
+      - name: order_id
+        description: Order that was paid. An order is paid at most once.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_order_created')
+                field: order_id
+              config:
+                severity: warn
+      - name: payment_method
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [card, mbway, paypal]
+
   - name: stg_cancellations
+    description: One row per cancelled order (event order_cancelled).
     columns:
       - name: order_id
-        data_tests: [unique, not_null]
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_order_created')
+                field: order_id
+              config:
+                severity: warn
+      - name: cancellation_reason
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [customer_request, payment_failed, out_of_stock]
+
   - name: stg_refunds
+    description: One row per refund (event order_refunded). An order may be refunded in parts.
     columns:
       - name: refund_id
         data_tests: [unique, not_null]
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_order_created')
+                field: order_id
+              config:
+                severity: warn
+      - name: refund_reason
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [damaged, not_as_described, customer_return]
+
   - name: stg_order_items
+    description: One row per product line of an order.
     columns:
       - name: order_item_id
+        description: Order event id and line number, joined.
         data_tests: [unique, not_null]
+      - name: quantity
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 1
+                max_value: 1000

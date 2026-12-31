@@ -7,10 +7,21 @@ sources:
     tables:
       - name: events
         description: One row per business event, with the columns of the Silver layer.
+        loaded_at_field: loaded_at
+        config:
+          freshness:
+            warn_after: {count: 1, period: day}
+            error_after: {count: 7, period: day}
         columns:
           - name: event_id
+            description: Unique id of the event (the load skips ids it already has).
             data_tests:
               - unique
               - not_null
+          - name: event_type
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: [order_created, payment_completed, order_cancelled, order_refunded]
       - name: order_items
         description: One row per product line of an order_created event.

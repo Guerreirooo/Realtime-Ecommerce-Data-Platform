@@ -1,0 +1,71 @@
+version: 2
+
+models:
+  - name: int_order_lifecycle
+    description: >
+      One row per order with its payment, cancellation and refunds side by side,
+      and the status that results from them.
+    columns:
+      - name: order_id
+        description: Id of the order.
+        data_tests: [unique, not_null]
+      - name: order_status
+        description: '{{ doc("order_status") }}'
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [created, paid, partially_refunded, refunded, cancelled]
+      - name: refunded_amount
+        description: Sum of all refunds of the order (0 when there are none).
+
+unit_tests:
+  - name: order_status_for_each_stage_of_an_order
+    description: Five orders, each in a different stage of its life.
+    model: int_order_lifecycle
+    given:
+      - input: ref('stg_order_created')
+        rows:
+          - {order_id: '00000000-0000-0000-0000-000000000001', order_amount: 100}
+          - {order_id: '00000000-0000-0000-0000-000000000002', order_amount: 100}
+          - {order_id: '00000000-0000-0000-0000-000000000003', order_amount: 100}
+          - {order_id: '00000000-0000-0000-0000-000000000004', order_amount: 100}
+          - {order_id: '00000000-0000-0000-0000-000000000005', order_amount: 100}
+      - input: ref('stg_payments')
+        rows:
+          - {order_id: '00000000-0000-0000-0000-000000000002', payment_amount: 100, paid_at: '2026-01-01 10:00:00+00'}
+          - {order_id: '00000000-0000-0000-0000-000000000003', payment_amount: 100, paid_at: '2026-01-01 10:00:00+00'}
+          - {order_id: '00000000-0000-0000-0000-000000000004', payment_amount: 100, paid_at: '2026-01-01 10:00:00+00'}
+      - input: ref('stg_cancellations')
+        rows:
+          - {order_id: '00000000-0000-0000-0000-000000000005', cancelled_at: '2026-01-01 10:05:00+00'}
+      - input: ref('stg_refunds')
+        rows:
+          - {order_id: '00000000-0000-0000-0000-000000000003', refund_amount: 40, refunded_at: '2026-01-01 11:00:00+00'}
+          - {order_id: '00000000-0000-0000-0000-000000000004', refund_amount: 100, refunded_at: '2026-01-01 11:00:00+00'}
+    expect:
+      rows:
+        - {order_id: '00000000-0000-0000-0000-000000000001', order_status: created}
+        - {order_id: '00000000-0000-0000-0000-000000000002', order_status: paid}
+        - {order_id: '00000000-0000-0000-0000-000000000003', order_status: partially_refunded}
+        - {order_id: '00000000-0000-0000-0000-000000000004', order_status: refunded}
+        - {order_id: '00000000-0000-0000-0000-000000000005', order_status: cancelled}
+
+  - name: several_refunds_of_one_order_are_added_up
+    model: int_order_lifecycle
+    given:
+      - input: ref('stg_order_created')
+        rows:
+          - {order_id: '00000000-0000-0000-0000-000000000001', order_amount: 100}
+      - input: ref('stg_payments')
+        rows:
+          - {order_id: '00000000-0000-0000-0000-000000000001', payment_amount: 100, paid_at: '2026-01-01 10:00:00+00'}
+      - input: ref('stg_cancellations')
+        rows: []
+      - input: ref('stg_refunds')
+        rows:
+          - {order_id: '00000000-0000-0000-0000-000000000001', refund_amount: 20, refunded_at: '2026-01-01 11:00:00+00'}
+          - {order_id: '00000000-0000-0000-0000-000000000001', refund_amount: 30, refunded_at: '2026-01-01 12:00:00+00'}
+    expect:
+      rows:
+        - {order_id: '00000000-0000-0000-0000-000000000001', refund_count: 2, refunded_amount: '50.00', order_status: partially_refunded}
